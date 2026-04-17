@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Дневник тренировок</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <nav class="navbar navbar-dark">
+        <div class="container">
+            <span class="navbar-brand mb-0 h1"> Дневник тренировок</span>
+            <div>
+                <a href="/" class="btn btn-outline-light btn-sm"> Главная</a>
+                <a href="/stats" class="btn btn-light btn-sm"> Статистика</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <div class="row">
+            <!-- Форма добавления тренировки -->
+            <div class="col-md-5">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <h5> Новая тренировка</h5>
+                    </div>
+                    <div class="card-body">
+                        <form action="/add" method="post" id="workoutForm">
+                            <div id="exercisesContainer">
+                                <div class="exercise-block" data-index="0">
+                                    <h6>Упражнение 1</h6>
+                                    <div class="mb-2">
+                                        <label class="form-label">Упражнение</label>
+                                        <select class="form-select" name="exercise_id[]" required>
+                                            <option value="">Выберите...</option>
+                                            {% for exercise in exercises %}
+                                                <option value="{{ exercise.id }}">
+                                                    {{ exercise.name }} ({{ exercise.muscle_group }})
+                                                </option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-6 mb-2">
+                                            <label class="form-label">Повторения</label>
+                                            <input type="number" class="form-control" name="reps[]">
+                                        </div>
+                                        <div class="col-md-6 mb-2">
+                                            <label class="form-label">Вес (кг)</label>
+                                            <input type="number" step="0.5" class="form-control" name="weight[]">
+                                        </div>
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label">Заметки к упражнению</label>
+                                        <textarea class="form-control" name="exercise_notes[]" rows="1"></textarea>
+                                    </div>
+                                    <button type="button" class="btn btn-danger btn-sm remove-exercise"> Удалить</button>
+                                </div>
+                            </div>
+                            
+                            <button type="button" class="btn btn-add-exercise" id="addExerciseBtn"> Добавить упражнение</button>
+                            
+                            <div class="mb-3 mt-3">
+                                <label class="form-label">Общие заметки к тренировке</label>
+                                <textarea class="form-control" name="workout_notes" rows="2"></textarea>
+                            </div>
+                            
+                            <button type="submit" class="btn btn-primary w-100 mt-2"> Сохранить тренировку</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- История тренировок -->
+            <div class="col-md-7">
+                <div class="card">
+                    <div class="card-header bg-success text-white">
+                        <h5> История тренировок</h5>
+                    </div>
+                    <div class="card-body">
+                        {% if workouts %}
+                            <div class="list-group">
+                                {% for workout in workouts %}
+                                    <div class="list-group-item workout-item" onclick="toggleWorkout(this)">
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <strong> Тренировка от {{ workout.date.strftime('%d.%m.%Y') }}</strong>
+                                            <small class="text-muted">▼ нажмите для деталей</small>
+                                        </div>
+                                        <small>Количество упражнений: {{ workout.sets|length }}</small>
+                                        
+                                        <div class="workout-details">
+                                            {% for set in workout.sets %}
+                                                <div class="exercise-row">
+                                                    <strong class="exercise-name">{{ set.exercise.name }}</strong><br>
+                                                    {% if set.reps %}Повторения: {{ set.reps }}{% endif %}
+                                                    {% if set.weight %} | Вес: {{ set.weight }} кг{% endif %}
+                                                    {% if set.notes %}<br><small>{{ set.notes }}</small>{% endif %}
+                                                </div>
+                                            {% endfor %}
+                                            {% if workout.notes %}
+                                                <div class="mt-2">
+                                                    <small class="text-muted"> {{ workout.notes }}</small>
+                                                </div>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <p class="text-muted"> Пока нет тренировок. Добавь первую!</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let exerciseCount = 1;
+        
+        document.getElementById('addExerciseBtn').addEventListener('click', function() {
+            const container = document.getElementById('exercisesContainer');
+            const newBlock = document.createElement('div');
+            newBlock.className = 'exercise-block';
+            newBlock.setAttribute('data-index', exerciseCount);
+            
+            newBlock.innerHTML = `
+                <h6>Упражнение ${exerciseCount + 1}</h6>
+                <div class="mb-2">
+                    <label class="form-label">Упражнение</label>
+                    <select class="form-select" name="exercise_id[]" required>
+                        <option value="">Выберите...</option>
+                        {% for exercise in exercises %}
+                            <option value="{{ exercise.id }}">
+                                {{ exercise.name }} ({{ exercise.muscle_group }})
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-2">
+                        <label class="form-label">Повторения</label>
+                        <input type="number" class="form-control" name="reps[]">
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <label class="form-label">Вес (кг)</label>
+                        <input type="number" step="0.5" class="form-control" name="weight[]">
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label">Заметки к упражнению</label>
+                    <textarea class="form-control" name="exercise_notes[]" rows="1"></textarea>
+                </div>
+                <button type="button" class="btn btn-danger btn-sm remove-exercise"> Удалить</button>
+            `;
+            
+            container.appendChild(newBlock);
+            exerciseCount++;
+            
+            attachRemoveEvents();
+        });
+        
+        function attachRemoveEvents() {
+            document.querySelectorAll('.remove-exercise').forEach(btn => {
+                btn.removeEventListener('click', removeExercise);
+                btn.addEventListener('click', removeExercise);
+            });
+        }
+        
+        function removeExercise(e) {
+            e.stopPropagation();
+            const block = e.target.closest('.exercise-block');
+            if (document.querySelectorAll('.exercise-block').length > 1) {
+                block.remove();
+            } else {
+                alert('Должно быть хотя бы одно упражнение!');
+            }
+        }
+        
+        function toggleWorkout(element) {
+            const details = element.querySelector('.workout-details');
+            details.classList.toggle('show');
+        }
+        
+        attachRemoveEvents();
+    </script>
+</body>
+</html>

@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Статистика тренировок</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .stat-card {
+            height: 100%;
+            min-height: 180px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.3s;
+        }
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+        .stat-card .card-body {
+            padding: 20px;
+        }
+        .stat-card h2 {
+            font-size: 3rem;
+            margin: 10px 0;
+        }
+        .stat-card h5 {
+            font-size: 1.1rem;
+            margin-bottom: 15px;
+        }
+        @media (max-width: 768px) {
+            .stat-card h2 {
+                font-size: 2rem;
+            }
+            .stat-card {
+                min-height: 150px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-dark">
+        <div class="container">
+            <span class="navbar-brand mb-0 h1"> Дневник тренировок</span>
+            <div>
+                <a href="/" class="btn btn-outline-light btn-sm"> Главная</a>
+                <a href="/stats" class="btn btn-light btn-sm"> Статистика</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <h1 class="mb-4"> Моя статистика</h1>
+        
+        <div class="row mb-4">
+            <div class="col-md-4 mb-3">
+                <div class="card stat-card" style="background: linear-gradient(135deg, #4CAF50, #45a049); color: white;">
+                    <div class="card-body text-center">
+                        <h5 class="card-title">Всего тренировок</h5>
+                        <h2 class="display-4">{{ total_workouts }}</h2>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-4 mb-3">
+                <div class="card stat-card" style="background: linear-gradient(135deg, #4CAF50, #45a049); color: white;">
+                    <div class="card-body text-center">
+                        <h5 class="card-title">Всего повторений</h5>
+                        <h2 class="display-4">{{ total_reps }}</h2>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-4 mb-3">
+                <div class="card stat-card" style="background: linear-gradient(135deg, #4CAF50, #45a049); color: white;">
+                    <div class="card-body text-center">
+                        <h5 class="card-title">Максимальный вес</h5>
+                        <h2 class="display-4">{{ "%.1f"|format(max_weight) }} кг</h2>
+                        <p class="mb-0">{{ max_weight_ex }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <h2 class="mt-5 mb-4"> Графики прогрессии</h2>
+        
+        <div id="graphs-container"></div>
+    </div>
+
+    <script>
+        const exercisesData = {{ exercises_data|tojson|safe }};
+        
+        const container = document.getElementById('graphs-container');
+        
+        let hasGraphs = false;
+        
+        for (const [exName, data] of Object.entries(exercisesData)) {
+            if (data.values && data.values.length >= 2) {
+                hasGraphs = true;
+                
+                const card = document.createElement('div');
+                card.className = 'card mb-4';
+                card.innerHTML = `
+                    <div class="card-header bg-success text-white">
+                        <h5 class="mb-0">${exName}</h5>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="chart_${exName.replace(/\s/g, '')}" style="width:100%; max-height: 400px;"></canvas>
+                    </div>
+                `;
+                container.appendChild(card);
+                
+                const canvas = document.getElementById(`chart_${exName.replace(/\s/g, '')}`);
+                const ctx = canvas.getContext('2d');
+                
+                new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: data.dates,
+                        datasets: [{
+                            label: 'Прогресс',
+                            data: data.values,
+                            borderColor: '#2e7d32',
+                            backgroundColor: 'rgba(46, 125, 50, 0.1)',
+                            borderWidth: 2,
+                            pointBackgroundColor: '#1b5e20',
+                            pointBorderColor: '#fff',
+                            pointRadius: 5,
+                            fill: true
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: true,
+                        scales: {
+                            y: {
+                                beginAtZero: false,
+                                title: {
+                                    display: true,
+                                    text: 'Значение'
+                                }
+                            },
+                            x: {
+                                title: {
+                                    display: true,
+                                    text: 'Дата'
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+        
+        if (!hasGraphs) {
+            container.innerHTML = `
+                <div class="alert alert-warning">
+                    <h5> Нет данных для графиков</h5>
+                    <p>Чтобы увидеть графики прогрессии, добавьте минимум 2 тренировки с одинаковым упражнением.</p>
+                    <p class="mb-0">Пример: Жим лежа 50кг, потом Жим лежа 55кг</p>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>
